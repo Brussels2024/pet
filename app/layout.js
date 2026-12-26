@@ -3,6 +3,7 @@ import Link from 'next/link';
 import Header from '@/components/Header';
 import StoreChrome from '@/components/StoreChrome';
 import { getStoreSettings } from '@/lib/storefront-cache';
+import { getUser } from '@/lib/auth';
 
 export const metadata = {
   title: 'Brussels Pet — distribuidora de produtos pet para empresas',
@@ -12,6 +13,7 @@ export const metadata = {
 export const dynamic = 'force-dynamic';
 
 export default async function RootLayout({ children }) {
+  const user = await getUser().catch(() => null);
   let whatsapp = '';
   let instagram = '';
   try {
@@ -33,7 +35,9 @@ export default async function RootLayout({ children }) {
                   <b className="footer-brand">Brussels Pet</b>
                   <span>Since 2024 · Venda exclusiva para empresas (CNPJ)</span>
                 </div>
-                <Link className="btn small" href="/cadastro">Cadastrar empresa</Link>
+                {user
+                  ? <Link className="btn small" href="/conta">Minha conta</Link>
+                  : <Link className="btn small" href="/cadastro">Cadastrar empresa</Link>}
               </div>
             </footer>
           }

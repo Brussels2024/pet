@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 
-export default function StoreCategoryDrawer({ tree = [] }) {
+export default function StoreCategoryDrawer({ tree = [], authenticated = false }) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState({});
   return (
@@ -11,7 +11,9 @@ export default function StoreCategoryDrawer({ tree = [] }) {
       {open && <button type="button" className="store-menu-backdrop" aria-label="Fechar menu" onClick={() => setOpen(false)} />}
       <aside className={'store-drawer' + (open ? ' is-open' : '')} aria-hidden={!open}>
         <div className="store-drawer-head"><strong>☰ MENU</strong><button type="button" aria-label="Fechar menu" onClick={() => setOpen(false)}>×</button></div>
-        <div className="store-drawer-account"><Link href="/entrar" onClick={() => setOpen(false)}>Entrar / Minha conta</Link><Link href="/cadastro" onClick={() => setOpen(false)}>Cadastrar empresa</Link></div>
+        {authenticated
+          ? <div className="store-drawer-account"><Link href="/conta" onClick={() => setOpen(false)}>Minha conta</Link><Link href="/conta" onClick={() => setOpen(false)}>Meus pedidos</Link></div>
+          : <div className="store-drawer-account"><Link href="/entrar" onClick={() => setOpen(false)}>Entrar</Link><Link href="/cadastro" onClick={() => setOpen(false)}>Cadastrar empresa</Link></div>}
         <div className="store-drawer-list"><Link className="store-drawer-all" href="/" onClick={() => setOpen(false)}>☰ Todas as categorias</Link>
           {tree.map((cat) => <div className="store-drawer-category" key={cat.id}>
             <div className="store-drawer-category-row"><Link href={'/?cat=' + cat.id} onClick={() => setOpen(false)}>{cat.name}</Link>

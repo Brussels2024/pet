@@ -21,7 +21,7 @@ export default async function Header() {
         </div>
       </div>
       <header className="site-header"><div className="wrap header-inner">
-        <StoreCategoryDrawer tree={tree} />
+        <StoreCategoryDrawer tree={tree} authenticated={!!user} />
         <Link href={user?.role === 'admin' ? '/admin' : '/'} className="logo-link" aria-label={user?.role === 'admin' ? 'Brussels Pet — painel administrativo' : 'Brussels Pet — página inicial'}><Logo /></Link>
         <form action="/" method="get" className="search"><input name="q" placeholder="Buscar produto ou código..." aria-label="Buscar produtos" /><button type="submit">Buscar</button></form>
         <nav className="nav"><CartCount authenticated={!!user} />

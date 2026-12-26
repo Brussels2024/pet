@@ -247,11 +247,26 @@ export async function deleteCategory(formData) {
 
 /* ---------- Pedidos ---------- */
 
+const ORDER_FLOW = ['em_analise', 'aguardando_pagamento', 'preparando_envio', 'enviado', 'entregue'];
+const LEGACY_STATUS = { novo: 'em_analise', confirmado: 'aguardando_pagamento', pago: 'preparando_envio' };
+
+export async function advanceOrderStatus(formData) {
+  await requireAdmin();
+  const id = Number(formData.get('id'));
+  if (!id) return;
+  const rows = await query('SELECT status FROM orders WHERE id = $1', [id]);
+  const current = LEGACY_STATUS[rows[0]?.status] || rows[0]?.status;
+  const next = ORDER_FLOW[ORDER_FLOW.indexOf(current) + 1];
+  if (!next) return;
+  await query('UPDATE orders SET status = $1 WHERE id = $2', [next, id]);
+  revalidatePath('/admin/pedidos');
+}
+
 export async function setOrderStatus(formData) {
   await requireAdmin();
   const id = Number(formData.get('id'));
   const status = text(formData, 'status');
-  const allowed = ['novo', 'confirmado', 'pago', 'enviado', 'entregue', 'cancelado'];
+  const allowed = ['em_analise', 'aguardando_pagamento', 'preparando_envio', 'enviado', 'entregue', 'cancelado'];
   if (!id || !allowed.includes(status)) return;
   await query('UPDATE orders SET status = $1 WHERE id = $2', [status, id]);
   revalidatePath('/admin/pedidos');

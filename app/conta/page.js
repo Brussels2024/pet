@@ -3,6 +3,7 @@ import { query } from '@/lib/db';
 import { getUser } from '@/lib/auth';
 import { brl, dateTimeBr } from '@/lib/format';
 import { formatCnpj } from '@/lib/cnpj';
+import { ORDER_STEPS, normalizeOrderStatus, orderStatusLabel, orderStepIndex } from '@/lib/order-status';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,7 @@ export default async function ContaPage({ searchParams }) {
   const novoPedido = sp?.pedido ? Number(sp.pedido) : null;
 
   const orders = await query(
-    'SELECT id, status, payment_method, total, asaas_payment_url, created_at FROM orders WHERE user_id = $1 ORDER BY id DESC LIMIT 50',
+    'SELECT id, status, payment_method, total, COALESCE(asaas_payment_url, asaas_invoice_url) AS payment_url, created_at FROM orders WHERE user_id = $1 ORDER BY id DESC LIMIT 50',
     [user.id]
   );
 
@@ -30,7 +31,7 @@ export default async function ContaPage({ searchParams }) {
 
       {novoPedido && (
         <div className="msg ok">
-          Pedido #{novoPedido} criado. Se ainda estiver pendente, finalize pelo link de cobrança na lista de pedidos.
+          Pedido #{novoPedido} criado. Acompanhe as etapas abaixo: quando a cobrança estiver gerada, é só pagar pelo botão do pedido.
         </div>
       )}
 
@@ -51,32 +52,40 @@ export default async function ContaPage({ searchParams }) {
       {orders.length === 0 ? (
         <p className="muted">Você ainda não fez pedidos.</p>
       ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Pedido</th>
-                <th>Data</th>
-                <th>Pagamento</th>
-                <th>Total</th>
-                <th>Situação</th>
-                <th>Cobrança</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((o) => (
-                <tr key={o.id}>
-                  <td>#{o.id}</td>
-                  <td>{dateTimeBr(o.created_at)}</td>
-                  <td style={{ textTransform: 'capitalize' }}>{o.payment_method}</td>
-                  <td>{brl(o.total)}</td>
-                  <td>{o.status}</td>
-                  <td>{o.asaas_payment_url && o.status !== 'pago' ? <a className="btn small" href={o.asaas_payment_url} target="_blank" rel="noreferrer">Pagar no Asaas</a> : o.status === 'pago' ? 'Pago' : '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        orders.map((o) => {
+          const status = normalizeOrderStatus(o.status);
+          const step = orderStepIndex(o.status);
+          const awaitingPayment = status === 'em_analise' || status === 'aguardando_pagamento';
+          return (
+            <div className="card order-card" key={o.id}>
+              <div className="order-head">
+                <b>Pedido #{o.id}</b>
+                <span className="muted">{dateTimeBr(o.created_at)}</span>
+                <span className={`tag order-${status}`}>{orderStatusLabel(o.status)}</span>
+              </div>
+              <p className="muted" style={{ margin: '6px 0 0' }}>
+                Total: <b>{brl(o.total)}</b> · Pagamento: <span style={{ textTransform: 'capitalize' }}>{o.payment_method}</span>
+              </p>
+              {status === 'cancelado' ? (
+                <p className="muted">Este pedido foi cancelado. Se foi engano, fale com a gente no WhatsApp.</p>
+              ) : (
+                <ol className="order-steps" aria-label={`Etapa atual: ${orderStatusLabel(o.status)}`}>
+                  {ORDER_STEPS.map((s, i) => (
+                    <li key={s.value} className={i < step ? 'done' : i === step ? 'current' : ''}>
+                      <span className="order-step-dot" aria-hidden="true">{i < step ? '✓' : i + 1}</span>
+                      <span>{s.short}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {awaitingPayment && o.payment_url && (
+                <p style={{ margin: '12px 0 0' }}>
+                  <a className="btn" href={o.payment_url} target="_blank" rel="noreferrer">Pagar agora</a>
+                </p>
+              )}
+            </div>
+          );
+        })
       )}
     </div>
   );

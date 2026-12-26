@@ -142,30 +142,17 @@ export default async function Home({ searchParams }) {
   }
 
   const activeName = catId ? cats.find((c) => c.id === catId)?.name : null;
-  const heroImage = featured.find((p) => p.image_url)?.image_url
-    || products.find((p) => p.image_url)?.image_url
-    || '';
 
   return (
     <>
       {isHomeFront && (
         <div className="wrap">
-          <section className="b2b-hero">
-            <div className="b2b-hero-text">
-              <span className="b2b-eyebrow">Distribuidora pet · B2B</span>
-              <h1>Produtos pet para a sua empresa</h1>
-              <p>Preços exclusivos para CNPJ.</p>
-              <div className="b2b-hero-actions">
-                <Link className="btn" href="/cadastro">Cadastrar empresa</Link>
-                <a className="btn hero-outline" href="#catalogo">Ver produtos</a>
-              </div>
-            </div>
-            <div className="b2b-hero-visual" aria-hidden="true">
-              {heroImage
-                ? <img src={heroImage} alt="" decoding="async" />
-                : <img className="b2b-hero-logo" src="/logo.jpg" alt="" decoding="async" />}
-            </div>
-          </section>
+          <div className="home-actions">
+            {user
+              ? <Link className="btn" href="/conta">Minha conta</Link>
+              : <Link className="btn" href="/cadastro">Cadastrar empresa</Link>}
+            <a className="btn outline" href="#catalogo">Ver produtos</a>
+          </div>
 
           <ul className="b2b-seals" aria-label="Como funciona">
             <li><span aria-hidden="true">🏢</span> Só para CNPJ</li>
@@ -191,9 +178,13 @@ export default async function Home({ searchParams }) {
 
           {!showPrice && (
             <div className="msg warn price-banner">
-              Preços exclusivos para empresas.{' '}
-              <Link href="/cadastro"><b>Cadastre seu CNPJ</b></Link> ou{' '}
-              <Link href="/entrar"><b>entre</b></Link> para ver e comprar.
+              {user ? (
+                <>Seu cadastro está em análise. Assim que for aprovado, os preços aparecem aqui. <Link href="/conta"><b>Ver minha conta</b></Link></>
+              ) : (
+                <>Preços exclusivos para empresas.{' '}
+                <Link href="/cadastro"><b>Cadastre seu CNPJ</b></Link> ou{' '}
+                <Link href="/entrar"><b>entre</b></Link> para ver e comprar.</>
+              )}
             </div>
           )}
 

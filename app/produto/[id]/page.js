@@ -119,8 +119,10 @@ export default async function ProductDetailPage({ params }) {
             <div className="msg warn product-price-notice">
               Os preços são exclusivos para empresas com cadastro aprovado.
               <div className="product-auth-links">
-                <Link className="btn" href="/cadastro">Cadastrar empresa</Link>
-                <Link className="btn outline" href="/entrar">Entrar</Link>
+                {user
+                  ? <Link className="btn" href="/conta">Minha conta</Link>
+                  : <><Link className="btn" href="/cadastro">Cadastrar empresa</Link>
+                    <Link className="btn outline" href="/entrar">Entrar</Link></>}
               </div>
             </div>
           )}

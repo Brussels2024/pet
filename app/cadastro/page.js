@@ -1,9 +1,12 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import CadastroForm from '@/components/CadastroForm';
+import { getUser } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
-export default function CadastroPage() {
+export default async function CadastroPage() {
+  if (await getUser()) redirect('/conta');
   return (
     <div className="wrap page">
       <div className="auth-box wide card">

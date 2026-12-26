@@ -655,3 +655,29 @@ body { background: #f7f7f5; }
   background: #fff; border: 1.5px solid var(--line); border-bottom: 3px solid var(--yellow);
   border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 14px; color: var(--gray);
 }
+
+/* Etapas do pedido em Minha conta */
+.order-card { margin-bottom: 14px; }
+.order-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.order-head .tag { margin-left: auto; }
+.tag.order-em_analise, .tag.order-aguardando_pagamento { background: var(--yellow-soft); color: #7a5b00; }
+.tag.order-preparando_envio, .tag.order-enviado { background: #e8f0fe; color: #1a56db; }
+.tag.order-entregue { background: #e8f6ee; color: var(--green); }
+.tag.order-cancelado { background: #fdecea; color: var(--red); }
+.order-steps { list-style: none; margin: 16px 0 4px; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.order-steps li { min-width: 0; overflow-wrap: break-word; position: relative; text-align: center; font-size: 12px; font-weight: 600; color: #9a9a9a; padding-top: 30px; }
+.order-steps li::before { content: ''; position: absolute; top: 12px; left: -50%; width: 100%; height: 4px; border-radius: 2px; background: var(--line); }
+.order-steps li:first-child::before { display: none; }
+.order-steps li.done::before, .order-steps li.current::before { background: var(--yellow); }
+.order-step-dot { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 3px solid var(--line); font-size: 13px; font-weight: 800; color: #9a9a9a; z-index: 1; }
+.order-steps li.done { color: var(--gray); }
+.order-steps li.done .order-step-dot { background: var(--yellow); border-color: var(--yellow); color: #fff; }
+.order-steps li.current { color: var(--gray); }
+.order-steps li.current .order-step-dot { border-color: var(--yellow); color: #7a5b00; box-shadow: 0 0 0 4px var(--yellow-soft); }
+@media (max-width: 560px) {
+  .order-steps li { font-size: 10.5px; line-height: 1.25; }
+}
+
+/* Home sem o bloco cinza: só os dois botões */
+.home-actions { display: flex; gap: 10px; margin: 18px 0 14px; }
+.home-actions .btn { flex: 1; text-align: center; padding: 13px 16px; }

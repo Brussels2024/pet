@@ -142,7 +142,7 @@ export async function POST(request) {
   try {
     const orderRows = await query(
       `INSERT INTO orders (user_id, status, payment_method, total, shipping, notes)
-       VALUES ($1, 'novo', 'asaas', $2, 0, $3) RETURNING id`,
+       VALUES ($1, 'em_analise', 'asaas', $2, 0, $3) RETURNING id`,
       [user.id, total.toFixed(2), String(body.notes || '').slice(0, 500)]
     );
     orderId = orderRows[0].id;
@@ -206,7 +206,7 @@ export async function POST(request) {
 
     if (!payment?.id || !payment?.invoiceUrl) throw new Error('O Asaas não retornou a página de pagamento.');
     await query(
-      'UPDATE orders SET asaas_payment_id = $1, asaas_invoice_url = $2, payment_status = $3 WHERE id = $4',
+      "UPDATE orders SET asaas_payment_id = $1, asaas_invoice_url = $2, asaas_payment_url = $2, payment_status = $3, status = 'aguardando_pagamento' WHERE id = $4",
       [payment.id, payment.invoiceUrl, payment.status || 'PENDING', orderId]
     );
 

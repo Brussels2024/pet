@@ -1,9 +1,12 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import LoginForm from '@/components/LoginForm';
+import { getUser } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export default async function EntrarPage({ searchParams }) {
+  if (await getUser()) redirect('/conta');
   const sp = await searchParams;
   const next = typeof sp?.next === 'string' ? sp.next : '/';
 

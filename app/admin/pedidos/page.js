@@ -1,11 +1,18 @@
 import { query } from '@/lib/db';
 import { brl, dateTimeBr } from '@/lib/format';
 import { formatCnpj } from '@/lib/cnpj';
-import { setOrderStatus } from '../actions';
+import { setOrderStatus, advanceOrderStatus } from '../actions';
+import { ORDER_STATUSES, ORDER_STEPS, normalizeOrderStatus, orderStatusLabel } from '@/lib/order-status';
+
+const ADVANCE_LABEL = {
+  em_analise: 'Cobrança gerada — aguardando pagamento',
+  aguardando_pagamento: 'Pagamento confirmado — preparando envio',
+  preparando_envio: 'Marcar enviado',
+  enviado: 'Marcar recebido',
+};
 
 export const dynamic = 'force-dynamic';
 
-const STATUSES = ['novo', 'confirmado', 'pago', 'enviado', 'entregue', 'cancelado'];
 
 export default async function PedidosPage() {
   const orders = await query(
@@ -38,11 +45,18 @@ export default async function PedidosPage() {
                   {o.razao_social} · CNPJ {formatCnpj(o.cnpj)} · {o.email} · {o.telefone}
                 </div>
               </div>
+              {ADVANCE_LABEL[normalizeOrderStatus(o.status)] && (
+                <form action={advanceOrderStatus}>
+                  <input type="hidden" name="id" value={o.id} />
+                  <button className="btn" type="submit">{ADVANCE_LABEL[normalizeOrderStatus(o.status)]} →</button>
+                </form>
+              )}
+              {normalizeOrderStatus(o.status) === 'entregue' && <span className="tag order-entregue">Recebido ✓</span>}
               <form action={setOrderStatus} className="inline-form">
                 <input type="hidden" name="id" value={o.id} />
-                <select name="status" defaultValue={o.status}>
-                  {STATUSES.map((s) => (
-                    <option key={s} value={s}>{s}</option>
+                <select name="status" defaultValue={normalizeOrderStatus(o.status)}>
+                  {ORDER_STATUSES.map((s) => (
+                    <option key={s} value={s}>{orderStatusLabel(s)}</option>
                   ))}
                 </select>
                 <button className="btn small" type="submit">Atualizar</button>

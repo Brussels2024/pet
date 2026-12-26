@@ -32,10 +32,10 @@ export async function POST(request) {
   let updated = [];
 
   if (paymentLinkId) {
-    updated = await query("UPDATE orders SET status = 'pago' WHERE asaas_payment_link_id = $1 AND status <> 'pago' RETURNING id", [paymentLinkId]);
+    updated = await query("UPDATE orders SET status = 'preparando_envio', payment_status = 'RECEIVED' WHERE asaas_payment_link_id = $1 AND status NOT IN ('preparando_envio', 'enviado', 'entregue', 'cancelado') RETURNING id", [paymentLinkId]);
   }
   if (!updated.length && orderId > 0) {
-    updated = await query("UPDATE orders SET status = 'pago' WHERE id = $1 AND status <> 'pago' RETURNING id", [orderId]);
+    updated = await query("UPDATE orders SET status = 'preparando_envio', payment_status = 'RECEIVED' WHERE id = $1 AND status NOT IN ('preparando_envio', 'enviado', 'entregue', 'cancelado') RETURNING id", [orderId]);
   }
   for (const order of updated) {
   }
