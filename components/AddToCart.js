@@ -14,6 +14,13 @@ function colorSku(item) {
     : '';
 }
 
+// Nunca guardar data URL gigante no localStorage: só endereço curto.
+function cartImage(product) {
+  const image = String(product.image_url || '');
+  if (image && !image.startsWith('data:')) return image;
+  return image ? `/api/produto-imagem/${product.id}` : '';
+}
+
 export default function AddToCart({ product }) {
   const minimum = Math.max(1, Number(product.min_quantity) || 1);
   const colors = Array.isArray(product.colors)
@@ -40,6 +47,7 @@ export default function AddToCart({ product }) {
     try {
       const cart = JSON.parse(localStorage.getItem('bp_cart') || '[]');
       const existing = cart.find((item) => item.id === product.id);
+      if (existing && String(existing.image || '').startsWith('data:')) existing.image = cartImage(product);
 
       if (colors.length) {
         const variants = colors
@@ -77,7 +85,7 @@ export default function AddToCart({ product }) {
             id: product.id,
             name: product.name,
             price: product.price,
-            image: product.image_url || '',
+            image: cartImage(product),
             qty: cartQty,
             variants,
           });
@@ -88,7 +96,7 @@ export default function AddToCart({ product }) {
           id: product.id,
           name: product.name,
           price: product.price,
-          image: product.image_url || '',
+          image: cartImage(product),
           qty: cartQty,
           min_quantity: minimum,
         });

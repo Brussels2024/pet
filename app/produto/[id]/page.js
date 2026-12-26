@@ -5,8 +5,25 @@ import { getUser, canSeePrices } from '@/lib/auth';
 import { brl } from '@/lib/format';
 import AddToCart from '@/components/AddToCart';
 import ProductGallery from '@/components/ProductGallery';
+import { galleryImageSrc, productImageSrc } from '@/lib/product-image';
 
 export const dynamic = 'force-dynamic';
+
+// Nomes das cores para todo visitante ver (sem preço e sem comprar).
+// Mesmo formato aceito no AddToCart: texto ou objeto {name/color/cor}.
+function colorNames(raw) {
+  let list = raw;
+  if (typeof list === 'string') {
+    try { list = JSON.parse(list); } catch { list = []; }
+  }
+  if (!Array.isArray(list)) return [];
+  const names = list
+    .map((item) => (typeof item === 'string'
+      ? item.trim()
+      : String(item?.name || item?.color || item?.cor || '').trim()))
+    .filter(Boolean);
+  return [...new Set(names)];
+}
 
 export default async function ProductDetailPage({ params }) {
   const { id } = await params;
@@ -14,7 +31,10 @@ export default async function ProductDetailPage({ params }) {
   if (!Number.isInteger(productId) || productId < 1) notFound();
 
   const rows = await query(
-    `SELECT p.id, p.name, p.description, p.sku, p.price, p.stock, p.image_url,
+    `SELECT p.id, p.name, p.description, p.sku, p.price, p.stock,
+            CASE WHEN p.image_url ~* '^https?://' THEN p.image_url END AS image_url,
+            CASE WHEN p.image_url LIKE 'data:%' THEN md5(p.image_url) END AS image_hash,
+            CASE WHEN p.image_url LIKE 'data:%' THEN 0 END AS image_position,
             p.priority, p.min_quantity, p.package_price, p.colors, c.name AS category
        FROM products p
        LEFT JOIN categories c ON c.id = p.category_id
@@ -25,15 +45,33 @@ export default async function ProductDetailPage({ params }) {
   if (!rows.length) notFound();
 
   const product = rows[0];
+  // Galeria sem data URL no HTML: só endereço externo ou hash da foto.
   const savedImages = await query(
-    'SELECT image_url FROM product_images WHERE product_id = $1 ORDER BY position LIMIT 6',
+    `SELECT position,
+            CASE WHEN image_url ~* '^https?://' THEN image_url END AS image_url,
+            CASE WHEN image_url LIKE 'data:%' THEN md5(image_url) END AS image_hash
+       FROM product_images
+      WHERE product_id = $1
+      ORDER BY position
+      LIMIT 6`,
     [productId]
   );
-  const images = savedImages.length
-    ? savedImages.map((image) => image.image_url)
-    : (product.image_url ? [product.image_url] : []);
+  const galleryImages = savedImages
+    .map((image) => galleryImageSrc(productId, image))
+    .filter(Boolean);
+  const mainImage = productImageSrc(product);
+  const images = galleryImages.length ? galleryImages : (mainImage ? [mainImage] : []);
   const user = await getUser();
   const showPrice = canSeePrices(user);
+  const colors = colorNames(product.colors);
+  if (!showPrice) {
+    // Preço, pacote, mínimo e estoque nem saem do servidor para visitante
+    // sem cadastro aprovado: ele vê galeria, cores e descrição, só isso.
+    delete product.price;
+    delete product.package_price;
+    delete product.min_quantity;
+    delete product.stock;
+  }
 
   return (
     <div className="wrap product-detail-page">
@@ -51,6 +89,14 @@ export default async function ProductDetailPage({ params }) {
               ? <p>{product.description}</p>
               : <p className="muted">Nenhuma descrição informada para este produto.</p>}
           </div>
+          {!showPrice && colors.length > 0 && (
+            <div className="product-colors">
+              <h2>Cores disponíveis</h2>
+              <ul className="product-color-chips">
+                {colors.map((name) => <li key={name}>{name}</li>)}
+              </ul>
+            </div>
+          )}
           {showPrice ? (
             <div className="product-detail-buy">
               <div className="price">{brl(product.price)} <span className="muted">/ unidade</span></div>

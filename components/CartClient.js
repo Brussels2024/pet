@@ -19,7 +19,17 @@ export default function CartClient({ minOrder, status }) {
       return;
     }
     try {
-      setCart(JSON.parse(localStorage.getItem('bp_cart') || '[]'));
+      const saved = JSON.parse(localStorage.getItem('bp_cart') || '[]');
+      // Carrinhos antigos guardavam a foto inteira (data URL) no aparelho.
+      const cleaned = (Array.isArray(saved) ? saved : []).map((item) => (
+        String(item?.image || '').startsWith('data:')
+          ? { ...item, image: `/api/produto-imagem/${item.id}` }
+          : item
+      ));
+      setCart(cleaned);
+      if (JSON.stringify(cleaned) !== JSON.stringify(saved)) {
+        try { localStorage.setItem('bp_cart', JSON.stringify(cleaned)); } catch {}
+      }
     } catch {
       setCart([]);
     }

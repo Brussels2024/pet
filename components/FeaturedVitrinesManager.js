@@ -51,7 +51,7 @@ export default function FeaturedVitrinesManager({ collections, products, assignm
               {products.map((product) => (
                 <label className="line-product-option" key={product.id}>
                   <input type="checkbox" name="product_ids" value={product.id} defaultChecked={selectedSet.has(product.id)} />
-                  {product.image_url ? <img src={product.image_url} alt="" /> : <span className="line-product-no-image">Foto</span>}
+                  {product.image_url ? <img src={product.image_url} alt="" loading="lazy" decoding="async" /> : <span className="line-product-no-image">Foto</span>}
                   <span><b>{product.name}</b>{product.sku && <small>Cód. {product.sku}</small>}</span>
                 </label>
               ))}

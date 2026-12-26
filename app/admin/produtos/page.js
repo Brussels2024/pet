@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { query } from '@/lib/db';
 import { brl } from '@/lib/format';
 import { setAllStocks } from '../actions';
-import BaixarCatalogoButton from './baixar-catalogo-button';
+import { FIRST_IMAGE_JOIN, FIRST_IMAGE_COLUMNS, productImageSrc } from '@/lib/product-image';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,22 +17,29 @@ export default async function ProdutosPage({ searchParams }) {
     where = 'WHERE p.name ILIKE $1 OR p.sku ILIKE $1';
   }
 
-  const products = await query(
-    `SELECT p.id, p.name, p.sku, p.price, p.stock, p.active, p.image_url, p.priority, c.name AS category
+  // Miniatura sem data URL no HTML (antes: até 300 fotos embutidas).
+  // A rota de imagem só serve produto ativo; oculto mostra só foto externa.
+  const rows = await query(
+    `SELECT p.id, p.name, p.sku, p.price, p.stock, p.active, p.priority, c.name AS category,
+            ${FIRST_IMAGE_COLUMNS}
        FROM products p
        LEFT JOIN categories c ON c.id = p.category_id
+       ${FIRST_IMAGE_JOIN}
        ${where}
        ORDER BY p.name
        LIMIT 300`,
     params
   );
+  const products = rows.map((p) => ({
+    ...p,
+    image_url: p.active ? productImageSrc(p) : (p.image_url || ''),
+  }));
 
   return (
     <>
       <h1>Produtos e estoque</h1>
       <div className="inline-form" style={{ marginBottom: 16 }}>
         <Link className="btn" href="/admin/produtos/novo">Novo produto</Link>
-        <BaixarCatalogoButton />
         <Link className="btn outline" href="/admin/importar-catalogo">Importar catálogo ZIP</Link>
         <Link className="btn outline" href="/admin/importar-sku-precos">Importar catálogo da tabela</Link>
         <form action="/admin/produtos" method="get" className="inline-form">
@@ -65,7 +72,7 @@ export default async function ProdutosPage({ searchParams }) {
                 <tr key={p.id}>
                   <td style={{ width: 64 }}>
                     {p.image_url ? (
-                      <img src={p.image_url} alt="" width={48} height={48} style={{ objectFit: 'cover', borderRadius: 6 }} />
+                      <img src={p.image_url} alt="" width={48} height={48} loading="lazy" decoding="async" style={{ objectFit: 'cover', borderRadius: 6 }} />
                     ) : (
                       <span className="muted">—</span>
                     )}

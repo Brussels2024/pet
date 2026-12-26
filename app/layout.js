@@ -1,7 +1,8 @@
 import './globals.css';
+import Link from 'next/link';
 import Header from '@/components/Header';
 import StoreChrome from '@/components/StoreChrome';
-import { getSetting } from '@/lib/db';
+import { getStoreSettings } from '@/lib/storefront-cache';
 
 export const metadata = {
   title: 'Brussels Pet — distribuidora de produtos pet para empresas',
@@ -14,13 +15,9 @@ export default async function RootLayout({ children }) {
   let whatsapp = '';
   let instagram = '';
   try {
-    whatsapp = (await getSetting('whatsapp', '')).replace(/\D/g, '');
+    ({ whatsapp, instagram } = await getStoreSettings());
   } catch {
     whatsapp = '';
-  }
-  try {
-    instagram = await getSetting('instagram', '');
-  } catch {
     instagram = '';
   }
 
@@ -31,7 +28,13 @@ export default async function RootLayout({ children }) {
           header={<Header />}
           footer={
             <footer className="site-footer">
-              <div className="wrap">Brussels Pet · Since 2024 · Venda exclusiva para empresas (CNPJ)</div>
+              <div className="wrap footer-inner">
+                <div>
+                  <b className="footer-brand">Brussels Pet</b>
+                  <span>Since 2024 · Venda exclusiva para empresas (CNPJ)</span>
+                </div>
+                <Link className="btn small" href="/cadastro">Cadastrar empresa</Link>
+              </div>
             </footer>
           }
           whatsapp={whatsapp}

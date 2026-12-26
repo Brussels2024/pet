@@ -17,7 +17,7 @@ export default function ProductGallery({ images = [], name = '' }) {
           aria-label="Foto anterior"
           disabled={images.length < 2}
         >‹</button>
-        <img src={images[active]} alt={name + ' — foto ' + (active + 1)} />
+        <img src={images[active]} alt={name + ' — foto ' + (active + 1)} decoding="async" />
         <button
           type="button"
           className="gallery-arrow next"
@@ -37,7 +37,7 @@ export default function ProductGallery({ images = [], name = '' }) {
               aria-label={'Abrir foto ' + (index + 1)}
               aria-pressed={index === active}
             >
-              <img src={src} alt="" />
+              <img src={src} alt="" loading="lazy" decoding="async" />
             </button>
           ))}
         </div>

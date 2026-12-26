@@ -1,42 +1,55 @@
 import Link from 'next/link';
 import { query } from '@/lib/db';
 import { getUser, canSeePrices } from '@/lib/auth';
+import { getActiveCategories, categoryTree, getHomeBanners } from '@/lib/storefront-cache';
+import {
+  FIRST_IMAGE_JOIN,
+  FIRST_IMAGE_COLUMNS,
+  withProductImage,
+  bannerImageSrc,
+} from '@/lib/product-image';
 import CategoryMenu from '@/components/CategoryMenu';
 import BannerCarousel from '@/components/BannerCarousel';
-import ProductCarousel, { ProductRail } from '@/components/ProductCarousel';
+import { ProductRail, ProductGrid, StorePagination } from '@/components/ProductCarousel';
 
 export const dynamic = 'force-dynamic';
 
-// Featured rails use the category name when linked to a category.
+const PAGE_SIZE = 24;
+const RAIL_SIZE = 8;
+
+// Colunas leves da listagem: sem description e sem a data URL da foto
+// (só o endereço externo ou o hash; os bytes vão pela rota de imagem).
+const LIST_COLUMNS = `p.id, p.name, p.sku, p.price, p.stock, p.min_quantity, ${FIRST_IMAGE_COLUMNS}`;
+
+function storefront(rows, showPrice) {
+  return rows.map((row) => {
+    const product = withProductImage(row);
+    if (!showPrice) {
+      delete product.price;
+      delete product.stock;
+      delete product.min_quantity;
+    }
+    return product;
+  });
+}
 
 export default async function Home({ searchParams }) {
   const sp = await searchParams;
-  const q = String(sp?.q || '').trim();
+  const q = String(sp?.q || '').trim().slice(0, 80);
   const catId = Number(sp?.cat) || null;
+  const page = Math.max(1, Math.floor(Number(sp?.page) || 1));
+  const isHomeFront = !q && !catId && page === 1;
 
-  const user = await getUser();
-  const showPrice = canSeePrices(user);
-
-  const [cats, banners, collections] = await Promise.all([
-    query('SELECT id, name, parent_id FROM categories WHERE active = true ORDER BY position, name, id'),
-    query('SELECT id, position, title, image_url, active FROM banners WHERE active = true ORDER BY position'),
-    (!q && !catId) ? query(
-      `SELECT fc.id, c.name AS title
-         FROM featured_collections fc
-         JOIN categories c ON c.id = fc.category_id AND c.active = true
-        WHERE fc.active = true AND fc.category_id IS NOT NULL
-        ORDER BY c.position, c.name, c.id`
-    ) : Promise.resolve([]),
+  const [user, cats, bannerRows] = await Promise.all([
+    getUser(),
+    getActiveCategories(),
+    isHomeFront ? getHomeBanners() : Promise.resolve([]),
   ]);
-  const tree = cats
-    .filter((c) => !c.parent_id)
-    .map((parent) => ({
-      id: parent.id,
-      name: parent.name,
-      children: cats
-        .filter((c) => c.parent_id === parent.id)
-        .map((c) => ({ id: c.id, name: c.name })),
-    }));
+  const showPrice = canSeePrices(user);
+  const tree = categoryTree(cats);
+  const banners = bannerRows
+    .map((banner) => ({ ...banner, image_url: bannerImageSrc(banner) }))
+    .filter((banner) => banner.image_url);
 
   const where = ['p.active = true'];
   const params = [];
@@ -60,86 +73,151 @@ export default async function Home({ searchParams }) {
     const n = params.length;
     where.push(`(p.name ILIKE $${n} OR p.sku ILIKE $${n} OR p.description ILIKE $${n})`);
   }
+  const whereSql = where.join(' AND ');
 
-  const rows = await query(
-    `SELECT p.id, p.name, p.description, p.sku, p.price, p.stock, p.image_url, p.priority
-     FROM products p
-     WHERE ${where.join(' AND ')}
-     ORDER BY p.priority DESC, p.name`,
-    params
-  );
+  const [countRows, gridRows, featuredRows, collections] = await Promise.all([
+    query(`SELECT COUNT(*)::int AS total FROM products p WHERE ${whereSql}`, params),
+    query(
+      `SELECT ${LIST_COLUMNS}
+         FROM products p
+         ${FIRST_IMAGE_JOIN}
+        WHERE ${whereSql}
+        ORDER BY p.priority DESC, p.name, p.id
+        LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`,
+      params
+    ),
+    isHomeFront
+      ? query(
+          `SELECT ${LIST_COLUMNS}
+             FROM products p
+             ${FIRST_IMAGE_JOIN}
+            WHERE p.active = true AND p.priority = true
+            ORDER BY p.name, p.id
+            LIMIT ${RAIL_SIZE}`
+        )
+      : Promise.resolve([]),
+    isHomeFront
+      ? query(
+          `SELECT fc.id, c.name AS title
+             FROM featured_collections fc
+             JOIN categories c ON c.id = fc.category_id AND c.active = true
+            WHERE fc.active = true AND fc.category_id IS NOT NULL
+            ORDER BY c.position, c.name, c.id`
+        )
+      : Promise.resolve([]),
+  ]);
 
-  const imageRows = rows.length
-    ? await query('SELECT product_id, image_url, position FROM product_images WHERE product_id = ANY($1::int[]) ORDER BY product_id, position', [rows.map((product) => product.id)])
-    : [];
-  const imagesByProduct = new Map();
-  for (const image of imageRows) {
-    if (!imagesByProduct.has(image.product_id)) imagesByProduct.set(image.product_id, []);
-    imagesByProduct.get(image.product_id).push(image.image_url);
+  const total = countRows[0]?.total || 0;
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const products = storefront(gridRows, showPrice);
+  const featured = storefront(featuredRows, showPrice);
+
+  // Vitrines: no máximo 8 produtos por coleção, numa query só.
+  const collectionProductsById = new Map();
+  if (collections.length) {
+    const rows = await query(
+      `SELECT collection_id, id, name, sku, price, stock, min_quantity,
+              image_url, image_hash, image_position
+         FROM (
+           SELECT fcp.collection_id, ${LIST_COLUMNS},
+                  ROW_NUMBER() OVER (
+                    PARTITION BY fcp.collection_id
+                    ORDER BY fcp.position, p.name, p.id
+                  ) AS rn
+             FROM featured_collection_products fcp
+             JOIN products p ON p.id = fcp.product_id AND p.active = true
+             ${FIRST_IMAGE_JOIN}
+            WHERE fcp.collection_id = ANY($1::int[])
+         ) ranked
+        WHERE rn <= ${RAIL_SIZE}
+        ORDER BY collection_id, rn`,
+      [collections.map((item) => item.id)]
+    );
+    for (const product of storefront(rows, showPrice)) {
+      if (!collectionProductsById.has(product.collection_id)) {
+        collectionProductsById.set(product.collection_id, []);
+      }
+      collectionProductsById.get(product.collection_id).push(product);
+    }
   }
-  const products = rows.map((product) => ({
-    ...product,
-    images: imagesByProduct.get(product.id) || (product.image_url ? [product.image_url] : []),
-    image_url: (imagesByProduct.get(product.id) || [product.image_url])[0] || '',
-  }));
-  const storefrontProducts = showPrice ? products : products.map(({ price, ...product }) => product);
-  const priorityProducts = storefrontProducts.filter((product) => product.priority);
 
   const activeName = catId ? cats.find((c) => c.id === catId)?.name : null;
-  const collectionProducts = collections.length ? await query(
-    `SELECT fcp.collection_id, p.id, p.name, p.sku, p.price, p.stock, p.image_url
-       FROM featured_collection_products fcp
-       JOIN products p ON p.id = fcp.product_id AND p.active = true
-      WHERE fcp.collection_id = ANY($1::int[])
-      ORDER BY fcp.collection_id, fcp.position, p.name`,
-    [collections.map((item) => item.id)]
-  ) : [];
-  const collectionImages = collectionProducts.length ? await query(
-    'SELECT product_id, image_url, position FROM product_images WHERE product_id = ANY($1::int[]) ORDER BY product_id, position',
-    [collectionProducts.map((item) => item.id)]
-  ) : [];
-  const collectionImagesByProduct = new Map();
-  for (const image of collectionImages) {
-    if (!collectionImagesByProduct.has(image.product_id)) collectionImagesByProduct.set(image.product_id, []);
-    collectionImagesByProduct.get(image.product_id).push(image.image_url);
-  }
-  const collectionProductsById = new Map();
-  for (const product of collectionProducts) {
-    const images = collectionImagesByProduct.get(product.id) || (product.image_url ? [product.image_url] : []);
-    const item = { ...product, images, image_url: images[0] || '' };
-    if (!showPrice) delete item.price;
-    if (!collectionProductsById.has(product.collection_id)) collectionProductsById.set(product.collection_id, []);
-    collectionProductsById.get(product.collection_id).push(item);
-  }
-  const collectionProductIds = [...new Set(collectionProducts.map((product) => product.id))];
+  const heroImage = featured.find((p) => p.image_url)?.image_url
+    || products.find((p) => p.image_url)?.image_url
+    || '';
 
   return (
     <>
-      <div className="wrap home-banner-wrap">
-        <BannerCarousel banners={banners} />
-      </div>
-      <div className="wrap shop">
+      {isHomeFront && (
+        <div className="wrap">
+          <section className="b2b-hero">
+            <div className="b2b-hero-text">
+              <span className="b2b-eyebrow">Distribuidora pet · B2B</span>
+              <h1>Produtos pet para a sua empresa</h1>
+              <p>Preços exclusivos para CNPJ.</p>
+              <div className="b2b-hero-actions">
+                <Link className="btn" href="/cadastro">Cadastrar empresa</Link>
+                <a className="btn hero-outline" href="#catalogo">Ver produtos</a>
+              </div>
+            </div>
+            <div className="b2b-hero-visual" aria-hidden="true">
+              {heroImage
+                ? <img src={heroImage} alt="" decoding="async" />
+                : <img className="b2b-hero-logo" src="/logo.jpg" alt="" decoding="async" />}
+            </div>
+          </section>
+
+          <ul className="b2b-seals" aria-label="Como funciona">
+            <li><span aria-hidden="true">🏢</span> Só para CNPJ</li>
+            <li><span aria-hidden="true">🗂️</span> Catálogo para empresas</li>
+            <li><span aria-hidden="true">🛒</span> Pedido online</li>
+          </ul>
+
+          {banners.length > 0 && (
+            <div className="home-banner-wrap">
+              <BannerCarousel banners={banners} />
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="wrap shop" id="catalogo">
         <CategoryMenu tree={tree} activeId={catId} />
 
-        <section>
-          <h1>{q ? `Resultados para “${q}”` : activeName || 'Todos os produtos'}</h1>
+        <section className="shop-main">
+          <h2 className="shop-title">
+            {q ? `Resultados para “${q}”` : activeName || 'Todos os produtos'}
+          </h2>
 
           {!showPrice && (
-            <div className="msg warn">
-              Os preços são exclusivos para empresas. <Link href="/cadastro"><b>Cadastre seu CNPJ</b></Link> ou{' '}
-              <Link href="/entrar"><b>entre</b></Link> para ver os valores e comprar.
+            <div className="msg warn price-banner">
+              Preços exclusivos para empresas.{' '}
+              <Link href="/cadastro"><b>Cadastre seu CNPJ</b></Link> ou{' '}
+              <Link href="/entrar"><b>entre</b></Link> para ver e comprar.
             </div>
           )}
 
-          {!q && !catId && collections.map((collection) => (
-            <ProductRail key={collection.id} title={collection.title} products={collectionProductsById.get(collection.id) || []} showPrice={showPrice} />
+          {isHomeFront && collections.map((collection) => (
+            <ProductRail
+              key={collection.id}
+              title={collection.title}
+              products={collectionProductsById.get(collection.id) || []}
+              showPrice={showPrice}
+            />
           ))}
-          <ProductCarousel
-            products={storefrontProducts}
-            priorityProducts={priorityProducts}
-            excludedIds={!q && !catId ? collectionProductIds : []}
-            showPrice={showPrice}
-          />
+
+          {isHomeFront && (
+            <ProductRail title="Produtos em destaque" products={featured} showPrice={showPrice} />
+          )}
+
+          {isHomeFront && (collections.length > 0 || featured.length > 0) && (
+            <div className="showcase-heading catalog-heading">
+              <h2>Catálogo completo</h2>
+            </div>
+          )}
+
+          <ProductGrid products={products} showPrice={showPrice} />
+          <StorePagination page={page} pageCount={pageCount} q={q} catId={catId} />
         </section>
       </div>
     </>

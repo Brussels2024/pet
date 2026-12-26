@@ -36,7 +36,13 @@ export default function BannerCarousel({ banners = [] }) {
             key={banner.id || banner.position}
             aria-hidden={index !== active}
           >
-            <img src={banner.image_url} alt={banner.title || 'Destaque Brussels Pet'} />
+            <img
+              src={banner.image_url}
+              alt={banner.title || 'Destaque Brussels Pet'}
+              loading={index === 0 ? 'eager' : 'lazy'}
+              fetchPriority={index === 0 ? 'high' : 'low'}
+              decoding="async"
+            />
             {banner.title && <span className="banner-caption">{banner.title}</span>}
           </div>
         ))}
