@@ -681,3 +681,14 @@ body { background: #f7f7f5; }
 /* Home sem o bloco cinza: só os dois botões */
 .home-actions { display: flex; gap: 10px; margin: 18px 0 14px; }
 .home-actions .btn { flex: 1; text-align: center; padding: 13px 16px; }
+
+/* Admin de pedidos organizado por etapa */
+.order-filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; }
+.order-filter { background: #fff; border: 2px solid var(--line); border-radius: 999px; padding: 7px 14px; font-weight: 600; font-size: 14px; color: var(--gray); }
+.order-filter b { background: var(--gray-soft); border-radius: 999px; padding: 0 8px; margin-left: 4px; }
+.order-filter.active { background: var(--yellow); border-color: var(--yellow); color: #fff; }
+.order-filter.active b { background: rgba(255,255,255,.35); }
+.order-advance { width: 100%; padding: 13px 16px; }
+.order-fix { margin-top: 10px; }
+.order-fix summary { cursor: pointer; color: #888; font-size: 13px; font-weight: 600; }
+a.stat { color: inherit; }

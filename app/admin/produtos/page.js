@@ -9,6 +9,14 @@ export const dynamic = 'force-dynamic';
 export default async function ProdutosPage({ searchParams }) {
   const sp = await searchParams;
   const q = String(sp?.q || '').trim();
+  const FILTERS = [
+    { value: '', label: 'Todos', test: () => true },
+    { value: 'ativos', label: 'Ativos', test: (p) => p.active },
+    { value: 'ocultos', label: 'Ocultos', test: (p) => !p.active },
+    { value: 'sem-estoque', label: 'Sem estoque', test: (p) => Number(p.stock) <= 0 },
+    { value: 'destaques', label: 'Destaques', test: (p) => p.priority },
+  ];
+  const filtro = FILTERS.find((f) => f.value === sp?.filtro) || FILTERS[0];
 
   const params = [];
   let where = '';
@@ -30,27 +38,50 @@ export default async function ProdutosPage({ searchParams }) {
        LIMIT 300`,
     params
   );
-  const products = rows.map((p) => ({
+  const allProducts = rows.map((p) => ({
     ...p,
     image_url: p.active ? productImageSrc(p) : (p.image_url || ''),
   }));
+  const products = allProducts.filter(filtro.test);
+  const filterHref = (value) => {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (value) params.set('filtro', value);
+    const qs = params.toString();
+    return '/admin/produtos' + (qs ? `?${qs}` : '');
+  };
 
   return (
     <>
       <h1>Produtos e estoque</h1>
+      <p className="muted">Edite o estoque direto na lista e toque em Salvar estoques. Oculto não aparece na loja.</p>
+      <nav className="order-filters" aria-label="Filtrar produtos">
+        {FILTERS.map((f) => (
+          <Link key={f.value || 'todos'} href={filterHref(f.value)}
+            className={'order-filter' + (filtro.value === f.value ? ' active' : '')}>
+            {f.label} <b>{allProducts.filter(f.test).length}</b>
+          </Link>
+        ))}
+      </nav>
       <div className="inline-form" style={{ marginBottom: 16 }}>
         <Link className="btn" href="/admin/produtos/novo">Novo produto</Link>
-        <Link className="btn outline" href="/admin/importar-catalogo">Importar catálogo ZIP</Link>
-        <Link className="btn outline" href="/admin/importar-sku-precos">Importar catálogo da tabela</Link>
         <form action="/admin/produtos" method="get" className="inline-form">
           <input name="q" defaultValue={q} placeholder="Buscar por nome ou código" />
+          {filtro.value && <input type="hidden" name="filtro" value={filtro.value} />}
           <button className="btn outline" type="submit">Buscar</button>
         </form>
-        <button className="btn" type="submit" form="bulk-stock-form">Salvar todos</button>
+        <button className="btn" type="submit" form="bulk-stock-form">Salvar estoques</button>
       </div>
+      <details className="order-fix" style={{ marginBottom: 16 }}>
+        <summary>Importar catálogo</summary>
+        <div className="row-actions" style={{ marginTop: 8 }}>
+          <Link className="btn outline" href="/admin/importar-catalogo">Importar catálogo ZIP</Link>
+          <Link className="btn outline" href="/admin/importar-sku-precos">Importar catálogo da tabela</Link>
+        </div>
+      </details>
 
       {products.length === 0 ? (
-        <p className="muted">Nenhum produto cadastrado.</p>
+        <p className="muted">{allProducts.length === 0 ? 'Nenhum produto cadastrado.' : 'Nenhum produto neste filtro.'}</p>
       ) : (
         <form id="bulk-stock-form" action={setAllStocks}>
         <div className="table-wrap">

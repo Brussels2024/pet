@@ -59,7 +59,8 @@ export default async function CategoriasPage() {
   return (
     <>
       <p className="muted"><Link href="/admin/configuracoes">← Configurações</Link></p>
-      <h1>Gerenciar categorias</h1>
+      <h1>Categorias</h1>
+      <p className="muted">Categorias e subcategorias do menu da loja, na ordem em que aparecem.</p>
 
       <form action={createCategory} className="card inline-form" style={{ marginBottom: 20 }}>
         <input name="name" placeholder="Nome da nova categoria ou subcategoria" required style={{ minWidth: 260 }} />

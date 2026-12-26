@@ -12,7 +12,9 @@ export default async function ConfiguracoesPage() {
   return (
     <>
       <h1>Configurações</h1>
+      <p className="muted">Catálogo, entrega, cobrança e dados da loja, cada um no seu cartão.</p>
 
+      <h2>Catálogo e entrega</h2>
       <div className="card" style={{ maxWidth: 560, marginBottom: 20 }}>
         <h2 style={{ marginTop: 0 }}>Categorias</h2>
         <p className="muted">Crie, renomeie, ordene e ative ou desative categorias e subcategorias do menu lateral.</p>
@@ -25,6 +27,7 @@ export default async function ConfiguracoesPage() {
         <Link className="btn" href="/admin/configuracoes/frete">Gerenciar cidades</Link>
       </div>
 
+      <h2>Pagamentos</h2>
       <div className="card" style={{ maxWidth: 560, marginBottom: 20 }}>
         <h2 style={{ marginTop: 0 }}>Cobranças Asaas</h2>
         <p className="muted">Conecte a confirmação automática dos pagamentos aos pedidos da Brussels Pet.</p>
@@ -33,6 +36,7 @@ export default async function ConfiguracoesPage() {
         </form>
       </div>
 
+      <h2>Loja</h2>
       <form action={saveSettings} className="card" style={{ maxWidth: 560 }}>
         <h2 style={{ marginTop: 0 }}>Loja</h2>
         <div className="field">
